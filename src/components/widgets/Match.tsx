@@ -447,10 +447,14 @@ export default function Match({
   return (
     <>
       {selectedMatchOrig && validProvider === 'audiobookdb' && !isPodcast && (
-        <p className="px-4 py-2 text-sm">
-          {t('MessageAudiobookDBCredit')}{' '}
-          <a className="underline" href="https://audiobookdb.org" target="_blank" rel="noreferrer">
+        <p className="text-foreground-muted flex items-center gap-1.5 px-4 py-2 text-xs">
+          <span className="material-symbols text-primary text-sm">auto_stories</span>
+          <span>{t('MessageAudiobookDBCredit')}</span>
+          <a className="text-primary font-medium hover:underline" href="https://audiobookdb.org" target="_blank" rel="noreferrer" title={t('MessageAudiobookDBHelp')}>
             {t('LabelAudiobookDB')}
+          </a>
+          <a className="text-foreground-muted hover:text-primary" href="https://audiobookdb.org/docs" target="_blank" rel="noreferrer" aria-label={t('MessageAudiobookDBHelp')}>
+            <span className="material-symbols text-sm">help_outline</span>
           </a>
         </p>
       )}
@@ -489,7 +493,7 @@ export default function Match({
                 />
               </div>
               {validProvider === 'audiobookdb' && !isPodcast && (
-                <div className="w-40 px-1">
+                <div className="w-44 shrink-0 px-1">
                   <TextInput
                     label={t('LabelASIN')}
                     value={searchAsin}
@@ -514,14 +518,14 @@ export default function Match({
           </form>
 
           {validProvider === 'audiobookdb' && !isPodcast && (
-            <p className="py-2 text-sm">
-              {t('MessageAudiobookDBCredit')}{' '}
-              <a className="underline" href="https://audiobookdb.org" target="_blank" rel="noreferrer">
+            <p className="text-foreground-muted flex items-center gap-1.5 py-2 text-xs">
+              <span className="material-symbols text-primary text-sm">auto_stories</span>
+              <span>{t('MessageAudiobookDBCredit')}</span>
+              <a className="text-primary font-medium hover:underline" href="https://audiobookdb.org" target="_blank" rel="noreferrer" title={t('MessageAudiobookDBHelp')}>
                 {t('LabelAudiobookDB')}
               </a>
-              .{' '}
-              <a className="underline" href="https://audiobookdb.org/docs" target="_blank" rel="noreferrer">
-                {t('MessageAudiobookDBHelp')}
+              <a className="text-foreground-muted hover:text-primary" href="https://audiobookdb.org/docs" target="_blank" rel="noreferrer" aria-label={t('MessageAudiobookDBHelp')}>
+                <span className="material-symbols text-sm">help_outline</span>
               </a>
             </p>
           )}
