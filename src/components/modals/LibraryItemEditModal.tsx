@@ -6,6 +6,7 @@ import { updateLibraryItemMediaAction } from '@/app/actions/mediaActions'
 import LibraryItemModal, { useLibraryItemModal, type LibraryItemModalItemSource, type UnsavedChangesLeaveHandle } from '@/components/modals/LibraryItemModal'
 import ModalFooter from '@/components/modals/ModalFooter'
 import LoadingIndicator from '@/components/ui/LoadingIndicator'
+import AudiobookDBAttribution from '@/components/widgets/AudiobookDBAttribution'
 import BookDetailsEdit, { BookDetailsEditRef, BookUpdatePayload } from '@/components/widgets/BookDetailsEdit'
 import ConfirmDialog from '@/components/widgets/ConfirmDialog'
 import PodcastDetailsEdit, { PodcastDetailsEditRef, PodcastUpdatePayload } from '@/components/widgets/PodcastDetailsEdit'
@@ -378,18 +379,7 @@ export function LibraryItemEditModalContent({
             {quickMatchError}
           </p>
         )}
-        {library.provider === 'audiobookdb' && (
-          <p className="py-2 text-sm">
-            {t('MessageAudiobookDBCredit')}{' '}
-            <a href="https://audiobookdb.org" className="underline" target="_blank" rel="noreferrer">
-              {t('LabelAudiobookDB')}
-            </a>
-            .{' '}
-            <a href="https://audiobookdb.org/docs" className="underline" target="_blank" rel="noreferrer">
-              {t('MessageAudiobookDBHelp')}
-            </a>
-          </p>
-        )}
+        {library.provider === 'audiobookdb' && <AudiobookDBAttribution className="py-2" />}
       </div>
     ) : null
 

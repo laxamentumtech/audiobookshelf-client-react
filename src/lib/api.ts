@@ -562,8 +562,9 @@ export async function updateTracks(libraryItemId: string, orderedFileData: Order
 /**
  * Search Audible chapters by ASIN and region
  */
-export async function searchChapters(asin: string, region: string): Promise<AudibleChapterSearchResult> {
+export async function searchChapters(asin: string, region: string, provider?: string): Promise<AudibleChapterSearchResult> {
   const params = new URLSearchParams({ asin, region })
+  if (provider) params.set('provider', provider)
   return apiRequest<AudibleChapterSearchResult>(`/api/search/chapters?${params.toString()}`)
 }
 

@@ -7,6 +7,6 @@ export async function updateChaptersAction(libraryItemId: string, chapters: Chap
   return api.updateChapters(libraryItemId, chapters)
 }
 
-export async function searchChaptersAction(asin: string, region: string) {
-  return api.searchChapters(asin, region)
+export async function searchChaptersAction(asin: string, region: string, provider?: string) {
+  return api.searchChapters(asin, region, provider)
 }

@@ -4,6 +4,7 @@ import { batchQuickMatchLibraryItemsAction } from '@/app/actions/batchActions'
 import Modal from '@/components/modals/Modal'
 import ModalFooter from '@/components/modals/ModalFooter'
 import ModalOuterContent from '@/components/modals/ModalOuterContent'
+import AudiobookDBAttribution from '@/components/widgets/AudiobookDBAttribution'
 import Dropdown from '@/components/ui/Dropdown'
 import HelpTooltipIcon from '@/components/ui/HelpTooltipIcon'
 import ToggleSwitch from '@/components/ui/ToggleSwitch'
@@ -81,18 +82,7 @@ export default function BatchQuickMatchModal({ isOpen, onClose, libraryItemIds, 
               </div>
 
               <p className="px-1 py-2 text-base">{t('MessageBatchQuickMatchDescription')}</p>
-              {provider === 'audiobookdb' && (
-                <p className="px-1 py-2 text-sm">
-                  {t('MessageAudiobookDBCredit')}{' '}
-                  <a className="underline" href="https://audiobookdb.org" target="_blank" rel="noreferrer">
-                    {t('LabelAudiobookDB')}
-                  </a>
-                  .{' '}
-                  <a className="underline" href="https://audiobookdb.org/docs" target="_blank" rel="noreferrer">
-                    {t('MessageAudiobookDBHelp')}
-                  </a>
-                </p>
-              )}
+              {provider === 'audiobookdb' && <AudiobookDBAttribution className="px-1 py-2" />}
 
               <div className="flex items-center gap-4 px-1 py-2">
                 <ToggleSwitch value={overrideCover} onChange={setOverrideCover} disabled={isPending} className="h-auto px-0" />

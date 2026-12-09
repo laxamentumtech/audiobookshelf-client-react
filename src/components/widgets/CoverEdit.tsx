@@ -8,7 +8,8 @@ import Dropdown from '@/components/ui/Dropdown'
 import FileInput from '@/components/ui/FileInput'
 import TextInput from '@/components/ui/TextInput'
 import Tooltip from '@/components/ui/Tooltip'
-import { useBookCoverAspectRatio } from '@/contexts/LibraryContext'
+import AudiobookDBAttribution from '@/components/widgets/AudiobookDBAttribution'
+import { useBookCoverAspectRatio, useLibrary } from '@/contexts/LibraryContext'
 import { useBookCoverProviders, useMetadata, usePodcastCoverProviders } from '@/contexts/MetadataContext'
 import { useGlobalToast } from '@/contexts/ToastContext'
 import { useUser } from '@/contexts/UserContext'
@@ -30,6 +31,7 @@ interface CoverEditProps {
 
 export default function CoverEdit({ libraryItem }: CoverEditProps) {
   const bookCoverAspectRatio = useBookCoverAspectRatio()
+  const { library } = useLibrary()
   const t = useTypeSafeTranslations()
   const { userCanDelete, userCanUpload } = useUser()
   const { showToast } = useGlobalToast()
@@ -105,7 +107,17 @@ export default function CoverEdit({ libraryItem }: CoverEditProps) {
     } else {
       // Migrate from 'all' to 'best' (only once)
       const migrationKey = 'book-cover-provider-migrated'
-      const currentProvider = localStorage.getItem('book-cover-provider') || localStorage.getItem('book-provider') || 'google'
+      const storedCoverProvider = localStorage.getItem('book-cover-provider')
+      const storedBookProvider = localStorage.getItem('book-provider')
+      const explicitCoverProvider = localStorage.getItem('book-cover-provider-explicit') === 'true'
+      const libraryProvider = library.provider === 'audiobookdb' ? 'audiobookdb' : null
+      let currentProvider = storedCoverProvider || storedBookProvider || 'google'
+
+      // A provider inherited from the old match default should not override
+      // the library's AudiobookDB provider. An explicit cover choice wins.
+      if (libraryProvider && !explicitCoverProvider) {
+        currentProvider = libraryProvider
+      }
 
       if (!localStorage.getItem(migrationKey) && currentProvider === 'all') {
         localStorage.setItem('book-cover-provider', 'best')
@@ -115,7 +127,7 @@ export default function CoverEdit({ libraryItem }: CoverEditProps) {
         setProvider(currentProvider)
       }
     }
-  }, [libraryItem.id, libraryItem.media?.metadata, isPodcast, resetSearch])
+  }, [libraryItem.id, libraryItem.media?.metadata, isPodcast, library.provider, resetSearch])
 
   // Handlers
   const resetCoverPreview = () => {
@@ -177,6 +189,16 @@ export default function CoverEdit({ libraryItem }: CoverEditProps) {
   const submitForm = (e: React.FormEvent) => {
     e.preventDefault()
     handleUpdateCover(imageUrl.trim())
+  }
+
+  const handleProviderChange = (value: string) => {
+    setProvider(value)
+    try {
+      localStorage.setItem('book-cover-provider', value)
+      localStorage.setItem('book-cover-provider-explicit', 'true')
+    } catch (error) {
+      console.error('PersistProvider', error)
+    }
   }
 
   const persistProvider = () => {
@@ -328,18 +350,7 @@ export default function CoverEdit({ libraryItem }: CoverEditProps) {
           {searchError}
         </p>
       )}
-      {!isPodcast && (provider === 'audiobookdb' || provider === 'all') && (
-        <p className="text-sm">
-          {t('MessageAudiobookDBCredit')}{' '}
-          <a className="underline" href="https://audiobookdb.org" target="_blank" rel="noreferrer">
-            {t('LabelAudiobookDB')}
-          </a>
-          .{' '}
-          <a className="underline" href="https://audiobookdb.org/docs" target="_blank" rel="noreferrer">
-            {t('MessageAudiobookDBHelp')}
-          </a>
-        </p>
-      )}
+      {!isPodcast && (provider === 'audiobookdb' || provider === 'all') && <AudiobookDBAttribution className="py-2" />}
       <form onSubmit={submitSearchForm}>
         <div
           className={mergeClasses(
@@ -355,7 +366,7 @@ export default function CoverEdit({ libraryItem }: CoverEditProps) {
             disabled={searchInProgress}
             label={t('LabelProvider')}
             size="small"
-            onChange={(val) => setProvider(String(val))}
+            onChange={(val) => handleProviderChange(String(val))}
           />
           <TextInput
             size="small"

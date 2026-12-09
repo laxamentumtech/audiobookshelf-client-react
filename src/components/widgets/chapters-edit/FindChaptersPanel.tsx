@@ -5,6 +5,7 @@ import Btn from '@/components/ui/Btn'
 import Dropdown from '@/components/ui/Dropdown'
 import TextInput from '@/components/ui/TextInput'
 import { useGlobalToast } from '@/contexts/ToastContext'
+import { useLibraryOptional } from '@/contexts/LibraryContext'
 import { useTypeSafeTranslations } from '@/hooks/useTypeSafeTranslations'
 import { blurActiveChapterEditorField } from '@/lib/chapterEditorFocus'
 import {
@@ -27,6 +28,8 @@ interface FindChaptersPanelProps {
 export default function FindChaptersPanel({ metadata, onResult, requestProceed }: FindChaptersPanelProps) {
   const t = useTypeSafeTranslations()
   const { showToast } = useGlobalToast()
+  const libraryContext = useLibraryOptional()
+  const provider = libraryContext?.library?.provider
   const [isPending, startTransition] = useTransition()
 
   const [asinInput, setAsinInput] = useState(() => getInitialAsinFromMetadata(metadata))
@@ -51,7 +54,7 @@ export default function FindChaptersPanel({ metadata, onResult, requestProceed }
 
       startTransition(async () => {
         try {
-          const data = await searchChaptersAction(trimmedAsin, region)
+          const data = await searchChaptersAction(trimmedAsin, region, provider)
           const errorMessage = getAudibleChapterLookupErrorMessage(data, t)
           if (errorMessage) {
             showToast(t('MessageAsinCheck'), { type: 'error', title: errorMessage })
@@ -64,7 +67,7 @@ export default function FindChaptersPanel({ metadata, onResult, requestProceed }
         }
       })
     },
-    [onResult, showToast, t]
+    [onResult, showToast, t, provider]
   )
 
   const handleSearch = useCallback(() => {

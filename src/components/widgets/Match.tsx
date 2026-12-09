@@ -6,6 +6,7 @@ import Btn from '@/components/ui/Btn'
 import Dropdown from '@/components/ui/Dropdown'
 import { MultiSelectItem } from '@/components/ui/MultiSelect'
 import TextInput from '@/components/ui/TextInput'
+import AudiobookDBAttribution from '@/components/widgets/AudiobookDBAttribution'
 import ConfirmDialog from '@/components/widgets/ConfirmDialog'
 import BookMatchView from '@/components/widgets/match/BookMatchView'
 import MatchCard from '@/components/widgets/match/MatchCard'
@@ -446,18 +447,7 @@ export default function Match({
 
   return (
     <>
-      {selectedMatchOrig && validProvider === 'audiobookdb' && !isPodcast && (
-        <p className="text-foreground-muted flex items-center gap-1.5 px-4 py-2 text-xs">
-          <span className="material-symbols text-primary text-sm">auto_stories</span>
-          <span>{t('MessageAudiobookDBCredit')}</span>
-          <a className="text-primary font-medium hover:underline" href="https://audiobookdb.org" target="_blank" rel="noreferrer" title={t('MessageAudiobookDBHelp')}>
-            {t('LabelAudiobookDB')}
-          </a>
-          <a className="text-foreground-muted hover:text-primary" href="https://audiobookdb.org/docs" target="_blank" rel="noreferrer" aria-label={t('MessageAudiobookDBHelp')}>
-            <span className="material-symbols text-sm">help_outline</span>
-          </a>
-        </p>
-      )}
+      {selectedMatchOrig && validProvider === 'audiobookdb' && !isPodcast && <AudiobookDBAttribution className="px-4 py-2" />}
       {!selectedMatchOrig ? (
         // Below md (incl. phone landscape) the search form and results scroll together; from md up only the results scroll.
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-4 md:overflow-hidden md:px-4">
@@ -517,18 +507,7 @@ export default function Match({
             </div>
           </form>
 
-          {validProvider === 'audiobookdb' && !isPodcast && (
-            <p className="text-foreground-muted flex items-center gap-1.5 py-2 text-xs">
-              <span className="material-symbols text-primary text-sm">auto_stories</span>
-              <span>{t('MessageAudiobookDBCredit')}</span>
-              <a className="text-primary font-medium hover:underline" href="https://audiobookdb.org" target="_blank" rel="noreferrer" title={t('MessageAudiobookDBHelp')}>
-                {t('LabelAudiobookDB')}
-              </a>
-              <a className="text-foreground-muted hover:text-primary" href="https://audiobookdb.org/docs" target="_blank" rel="noreferrer" aria-label={t('MessageAudiobookDBHelp')}>
-                <span className="material-symbols text-sm">help_outline</span>
-              </a>
-            </p>
-          )}
+          {validProvider === 'audiobookdb' && !isPodcast && <AudiobookDBAttribution className="py-2" />}
           {!isPendingSearch && searchError && (
             <p role="alert" className="text-error py-4">
               {searchError}
