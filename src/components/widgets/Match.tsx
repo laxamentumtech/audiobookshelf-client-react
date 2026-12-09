@@ -73,6 +73,11 @@ export default function Match({
 
   const [searchTitle, setSearchTitle] = useState('')
   const [searchAuthor, setSearchAuthor] = useState('')
+  const [searchAsin, setSearchAsin] = useState('')
+  const [searchError, setSearchError] = useState('')
+  const storedAsinPrefill = useRef('')
+  const titleEdited = useRef(false)
+  const asinTitlePrefill = useRef(false)
   const [provider, setProvider] = useState<string>(() => {
     // Initialize provider based on media type - will be overridden when providers load
     return 'google'
@@ -129,6 +134,11 @@ export default function Match({
 
     if (libraryItem.id) {
       setSearchResults([])
+      setSearchError('')
+      setSearchAsin('')
+      storedAsinPrefill.current = ''
+      titleEdited.current = false
+      asinTitlePrefill.current = false
       setHasSearched(false)
       setSelectedMatchOrig(null)
       searchInitItemIdRef.current = null
@@ -164,17 +174,29 @@ export default function Match({
     if (!isPodcast && nextProvider.startsWith('audible') && 'asin' in mediaMetadata && mediaMetadata.asin) {
       setSearchTitle(mediaMetadata.asin)
       setSearchAuthor('')
+      asinTitlePrefill.current = true
     }
 
     searchInitItemIdRef.current = libraryItem.id
   }, [providersLoaded, providers, isPodcast, libraryItem.id, mediaMetadata])
+
+  useEffect(() => {
+    if (isPodcast || !providersLoaded) return
+    if (validProvider === 'audiobookdb' && !titleEdited.current && !searchAsin && 'asin' in mediaMetadata && mediaMetadata.asin) {
+      setSearchAsin(mediaMetadata.asin)
+      storedAsinPrefill.current = mediaMetadata.asin
+    } else if (validProvider !== 'audiobookdb' && storedAsinPrefill.current) {
+      setSearchAsin('')
+      storedAsinPrefill.current = ''
+    }
+  }, [validProvider, providersLoaded, isPodcast, mediaMetadata, searchAsin])
 
   // Auto-search if providers are loaded and we have a title (only on initial load)
   useEffect(() => {
     if (providersLoaded && searchTitle && !hasSearched && libraryItem.id) {
       // Use setTimeout to avoid calling during render
       const timer = setTimeout(() => {
-        if (!searchTitle) {
+        if (!searchTitle.trim() && !(validProvider === 'audiobookdb' && searchAsin.trim())) {
           showToast(t('ToastTitleRequired'), { type: 'error' })
           return
         }
@@ -188,6 +210,7 @@ export default function Match({
         }
 
         startSearchTransition(async () => {
+          setSearchError('')
           try {
             if (isPodcast) {
               const results = await searchPodcastsAction(searchTitle)
@@ -203,14 +226,25 @@ export default function Match({
                 }))
               setSearchResults(mappedResults)
             } else {
-              const results = await searchBooksAction(validProvider, searchTitle, searchAuthor || undefined, libraryItem.id)
+              const results = await searchBooksAction(
+                validProvider,
+                searchTitle,
+                searchAuthor || undefined,
+                libraryItem.id,
+                validProvider === 'audiobookdb' ? searchAsin : undefined
+              )
+              if (!Array.isArray(results)) throw new Error(results.error)
               // Filter out results without titles
               const filteredResults = results.filter((res): res is BookSearchResult => !!res.title)
               setSearchResults(filteredResults)
+              if (validProvider === 'audiobookdb' && searchAsin.trim() && !filteredResults.length) {
+                setSearchError(t('MessageAudiobookDBAsinNotFound', { 0: searchAsin.trim() }))
+              }
             }
             setHasSearched(true)
           } catch (error) {
             console.error('Search failed', error)
+            setSearchError(error instanceof Error ? error.message : t('ToastFailedToUpdate'))
             showToast(error instanceof Error ? error.message : t('ToastFailedToUpdate'), { type: 'error' })
             setSearchResults([])
             setHasSearched(true)
@@ -219,13 +253,13 @@ export default function Match({
       }, 100)
       return () => clearTimeout(timer)
     }
-  }, [providersLoaded, libraryItem.id, searchTitle, searchAuthor, validProvider, isPodcast, hasSearched, t, showToast])
+  }, [providersLoaded, libraryItem.id, searchTitle, searchAuthor, searchAsin, validProvider, isPodcast, hasSearched, t, showToast])
 
   const handleSubmitSearch = useCallback(
     (e?: React.FormEvent) => {
       e?.preventDefault()
 
-      if (!searchTitle) {
+      if (!searchTitle.trim() && !(validProvider === 'audiobookdb' && searchAsin.trim())) {
         showToast(t('ToastTitleRequired'), { type: 'error' })
         return
       }
@@ -239,6 +273,7 @@ export default function Match({
       }
 
       startSearchTransition(async () => {
+        setSearchError('')
         try {
           if (isPodcast) {
             const results = await searchPodcastsAction(searchTitle)
@@ -254,21 +289,66 @@ export default function Match({
               }))
             setSearchResults(mappedResults)
           } else {
-            const results = await searchBooksAction(validProvider, searchTitle, searchAuthor || undefined, libraryItem.id)
+            const results = await searchBooksAction(
+              validProvider,
+              searchTitle,
+              searchAuthor || undefined,
+              libraryItem.id,
+              validProvider === 'audiobookdb' ? searchAsin : undefined
+            )
+            if (!Array.isArray(results)) throw new Error(results.error)
             // Filter out results without titles
             const filteredResults = results.filter((res): res is BookSearchResult => !!res.title)
             setSearchResults(filteredResults)
+            if (validProvider === 'audiobookdb' && searchAsin.trim() && !filteredResults.length) {
+              setSearchError(t('MessageAudiobookDBAsinNotFound', { 0: searchAsin.trim() }))
+            }
           }
           setHasSearched(true)
         } catch (error) {
           console.error('Search failed', error)
+          setSearchError(error instanceof Error ? error.message : t('ToastFailedToUpdate'))
           showToast(error instanceof Error ? error.message : t('ToastFailedToUpdate'), { type: 'error' })
           setSearchResults([])
           setHasSearched(true)
         }
       })
     },
-    [searchTitle, searchAuthor, validProvider, isPodcast, libraryItem.id, t, showToast]
+    [searchTitle, searchAuthor, searchAsin, validProvider, isPodcast, libraryItem.id, t, showToast]
+  )
+
+  const handleProviderChange = useCallback(
+    (value: string | number) => {
+      const nextProvider = String(value)
+      setProvider(nextProvider)
+
+      if (!isPodcast) {
+        try {
+          localStorage.setItem('book-provider', nextProvider)
+        } catch (error) {
+          console.error('Failed to save provider preference', error)
+        }
+      }
+
+      // Audible initialization puts the stored ASIN in the title field and
+      // clears the author. Leaving audible must restore the real title and
+      // author; AudiobookDB has its own ASIN field.
+      if (!isPodcast && !nextProvider.startsWith('audible') && asinTitlePrefill.current) {
+        asinTitlePrefill.current = false
+        setSearchTitle(mediaMetadata.title || '')
+        if (isBookMedia(media)) {
+          const bookMetadata = media.metadata
+          const fromAuthors = bookMetadata.authors?.length
+            ? bookMetadata.authors
+                .map((a) => a.name)
+                .filter(Boolean)
+                .join(', ')
+            : ''
+          setSearchAuthor(fromAuthors || bookMetadata.authorName || bookMetadata.author || '')
+        }
+      }
+    },
+    [isPodcast, media, mediaMetadata]
   )
 
   const handleSelectMatch = useCallback((match: BookSearchResult | PodcastSearchResult) => {
@@ -366,6 +446,14 @@ export default function Match({
 
   return (
     <>
+      {selectedMatchOrig && validProvider === 'audiobookdb' && !isPodcast && (
+        <p className="px-4 py-2 text-sm">
+          {t('MessageAudiobookDBCredit')}{' '}
+          <a className="underline" href="https://audiobookdb.org" target="_blank" rel="noreferrer">
+            {t('LabelAudiobookDB')}
+          </a>
+        </p>
+      )}
       {!selectedMatchOrig ? (
         // Below md (incl. phone landscape) the search form and results scroll together; from md up only the results scroll.
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-4 md:overflow-hidden md:px-4">
@@ -379,29 +467,41 @@ export default function Match({
                     disabled={isPendingSearch}
                     label={t('LabelProvider')}
                     size="small"
-                    onChange={(val) => {
-                      setProvider(String(val))
-                      // Persist provider preference
-                      if (!isPodcast) {
-                        try {
-                          localStorage.setItem('book-provider', String(val))
-                        } catch (error) {
-                          console.error('Failed to save provider preference', error)
-                        }
-                      }
-                    }}
+                    onChange={handleProviderChange}
                   />
                 </div>
               )}
               <div className="grow px-1 md:w-72">
                 <TextInput
                   value={searchTitle}
-                  onChange={setSearchTitle}
+                  onChange={(value) => {
+                    titleEdited.current = true
+                    asinTitlePrefill.current = false
+                    if (storedAsinPrefill.current) {
+                      setSearchAsin('')
+                      storedAsinPrefill.current = ''
+                    }
+                    setSearchTitle(value)
+                  }}
                   disabled={isPendingSearch}
                   label={searchTitleLabel}
                   placeholder={t('PlaceholderSearch')}
                 />
               </div>
+              {validProvider === 'audiobookdb' && !isPodcast && (
+                <div className="w-40 px-1">
+                  <TextInput
+                    label={t('LabelASIN')}
+                    value={searchAsin}
+                    disabled={isPendingSearch}
+                    onChange={(value) => {
+                      storedAsinPrefill.current = ''
+                      titleEdited.current = true
+                      setSearchAsin(value)
+                    }}
+                  />
+                </div>
+              )}
               {validProvider !== 'itunes' && !isPodcast && (
                 <div className="w-60 px-1 md:w-72">
                   <TextInput value={searchAuthor} onChange={setSearchAuthor} disabled={isPendingSearch} label={t('LabelAuthor')} />
@@ -413,13 +513,30 @@ export default function Match({
             </div>
           </form>
 
+          {validProvider === 'audiobookdb' && !isPodcast && (
+            <p className="py-2 text-sm">
+              {t('MessageAudiobookDBCredit')}{' '}
+              <a className="underline" href="https://audiobookdb.org" target="_blank" rel="noreferrer">
+                {t('LabelAudiobookDB')}
+              </a>
+              .{' '}
+              <a className="underline" href="https://audiobookdb.org/docs" target="_blank" rel="noreferrer">
+                {t('MessageAudiobookDBHelp')}
+              </a>
+            </p>
+          )}
+          {!isPendingSearch && searchError && (
+            <p role="alert" className="text-error py-4">
+              {searchError}
+            </p>
+          )}
           {isPendingSearch && (
             <div className="flex flex-1 items-center justify-center">
               <p>{t('MessageLoading')}</p>
             </div>
           )}
 
-          {!isPendingSearch && !searchResults.length && hasSearched && (
+          {!isPendingSearch && !searchError && !searchResults.length && hasSearched && (
             <div className="flex flex-1 items-center justify-center">
               <p>{t('MessageNoResults')}</p>
             </div>
@@ -465,6 +582,7 @@ export default function Match({
         ) : (
           <BookMatchView
             selectedMatchOrig={selectedMatchOrig as BookSearchResult}
+            provider={validProvider}
             libraryItemId={libraryItem.id}
             media={media as BookLibraryItem['media']}
             mediaMetadata={mediaMetadata as BookLibraryItem['media']['metadata']}

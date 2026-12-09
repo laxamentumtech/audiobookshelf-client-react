@@ -1,7 +1,7 @@
 import ModalOuterContent from '@/components/modals/ModalOuterContent'
 import { useSocketEvent } from '@/contexts/SocketContext'
 import { useGlobalToast } from '@/contexts/ToastContext'
-import { useAuthorActions } from '@/hooks/useAuthorActions'
+import { AuthorQuickMatchOptions, useAuthorActions } from '@/hooks/useAuthorActions'
 import { useTypeSafeTranslations } from '@/hooks/useTypeSafeTranslations'
 import { Author, User } from '@/types/api'
 import { useEffect, useMemo, useState, useTransition } from 'react'
@@ -9,6 +9,7 @@ import AuthorImage from '../covers/AuthorImage'
 import Modal from '../modals/Modal'
 import ModalFooter from '../modals/ModalFooter'
 import Btn from '../ui/Btn'
+import Dropdown, { DropdownItem } from '../ui/Dropdown'
 import IconBtn from '../ui/IconBtn'
 import SlateEditor from '../ui/SlateEditor'
 import TextInput from '../ui/TextInput'
@@ -37,9 +38,19 @@ export default function AuthorEditModal({ isOpen, user, author: authorProp, onCl
   const [editedAuthor, setEditedAuthor] = useState<Partial<Author> | null>(null)
   const [imgUrl, setImgUrl] = useState('')
   const [showConfirmDialog, setShowConfirmDialog] = useState(false)
+  const [matchProvider, setMatchProvider] = useState<NonNullable<AuthorQuickMatchOptions['provider']>>('audnexus')
+  const [personId, setPersonId] = useState('')
   const [isPending, startTransition] = useTransition()
 
   const { handleQuickMatch, handleSave, handleDelete, handleSubmitImage, handleRemoveImage } = useAuthorActions()
+
+  const matchProviderItems = useMemo<DropdownItem[]>(
+    () => [
+      { text: t('LabelAudnexus'), value: 'audnexus' },
+      { text: t('LabelAudiobookDB'), value: 'audiobookdb' }
+    ],
+    [t]
+  )
 
   const isDirty = useMemo(() => {
     if (!editedAuthor || !author) return false
@@ -89,8 +100,10 @@ export default function AuthorEditModal({ isOpen, user, author: authorProp, onCl
   }
 
   const handleQuickMatchWrapper = () => {
+    const matchOptions: AuthorQuickMatchOptions | undefined =
+      matchProvider === 'audiobookdb' ? { provider: 'audiobookdb', personId: personId.trim() || undefined } : undefined
     startTransition(async () => {
-      await handleQuickMatch(author, editedAuthor)
+      await handleQuickMatch(author, editedAuthor, matchOptions)
     })
   }
 
@@ -200,6 +213,33 @@ export default function AuthorEditModal({ isOpen, user, author: authorProp, onCl
                     />
                   </div>
                 </div>
+                <div className="flex flex-col gap-4 pt-4 sm:flex-row">
+                  <div className="w-full sm:w-1/3">
+                    <label htmlFor="" className="mb-1 px-1 text-sm">
+                      {t('LabelProvider')}
+                    </label>
+                    <Dropdown
+                      items={matchProviderItems}
+                      value={matchProvider}
+                      onChange={(value) => setMatchProvider(value as NonNullable<AuthorQuickMatchOptions['provider']>)}
+                      disabled={isPending}
+                    />
+                  </div>
+                  {matchProvider === 'audiobookdb' && (
+                    <div className="w-full sm:w-2/3">
+                      <label htmlFor="" className="mb-1 px-1 text-sm">
+                        {t('LabelAudiobookDBPersonID')}
+                      </label>
+                      <TextInput value={personId} onChange={setPersonId} placeholder={t('LabelAudiobookDBPersonID')} trimWhitespace disabled={isPending} />
+                      <p className="text-foreground-muted px-1 pt-1 text-xs">{t('MessageAudiobookDBPersonIDHelp')}</p>
+                    </div>
+                  )}
+                </div>
+                {author.audiobookDBPersonId && (
+                  <p className="text-foreground-muted px-1 pt-3 text-sm">
+                    {t('LabelAudiobookDBPersonID')}: <span className="text-foreground font-mono">{author.audiobookDBPersonId}</span>
+                  </p>
+                )}
               </div>
             </div>
           </div>

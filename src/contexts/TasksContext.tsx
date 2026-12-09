@@ -1,5 +1,7 @@
 'use client'
 
+import { useGlobalToast } from '@/contexts/ToastContext'
+import { useTypeSafeTranslations } from '@/hooks/useTypeSafeTranslations'
 import { getTasksAction } from '@/app/actions/toolsActions'
 import { MetadataEmbedQueueUpdate, Task, TaskProgressPayload, TrackFinishedPayload, TrackProgressPayload, TrackStartedPayload } from '@/types/api'
 import { ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
@@ -30,6 +32,16 @@ interface TasksProviderProps {
 }
 
 export function TasksProvider({ children }: TasksProviderProps) {
+  const { showToast } = useGlobalToast()
+  const t = useTypeSafeTranslations()
+  useSocketEvent<{ success: boolean; updates: number; unmatched: number; error?: string }>('batch_quickmatch_complete', (result) => {
+    const counts = t('MessageBatchQuickMatchCounts', { updates: result.updates, unmatched: result.unmatched })
+    showToast(result.error ? `${t('ToastBatchQuickMatchFailed')}: ${result.error}\n${counts}` : counts, {
+      type: result.error ? 'error' : 'info',
+      duration: result.error ? 30000 : 10000
+    })
+  })
+
   const [tasks, setTasks] = useState<Task[]>([])
   const [queuedEmbedLIds, setQueuedEmbedLIds] = useState<string[]>([])
   const [audioFilesEncoding, setAudioFilesEncoding] = useState<Record<string, Record<string, string>>>({})

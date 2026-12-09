@@ -38,6 +38,7 @@ const BOOK_MATCH_STRING_METADATA_KEYS = ['title', 'subtitle', 'description', 'pu
 
 interface BookMatchViewProps {
   selectedMatchOrig: BookSearchResult
+  provider: string
   libraryItemId: string
   media: BookLibraryItem['media']
   mediaMetadata: BookLibraryItem['media']['metadata']
@@ -71,6 +72,7 @@ const defaultMatchUsage: BookMatchUsage = {
 
 export default function BookMatchView({
   selectedMatchOrig,
+  provider,
   libraryItemId,
   media,
   mediaMetadata,
@@ -227,7 +229,7 @@ export default function BookMatchView({
       } else if (key === 'cover') {
         updatePayload.url = (value as string).trim()
       } else if (key === 'explicit' || key === 'abridged') {
-        updatePayload.metadata![key] = value as boolean
+        if (typeof value === 'boolean') updatePayload.metadata![key] = value
       } else if (BOOK_MATCH_STRING_METADATA_KEYS.includes(key)) {
         if (typeof value === 'string') {
           updatePayload.metadata![key] = value.trim()
@@ -235,8 +237,15 @@ export default function BookMatchView({
       }
     }
 
+    // Durable provider identity for the selected candidate. This is
+    // provenance, not a metadata field, so it is sent even when every field
+    // toggle is off and no metadata would change.
+    if (provider === 'audiobookdb' && selectedMatch.releaseId) {
+      updatePayload.providerIdentity = { provider: 'audiobookdb', externalId: selectedMatch.releaseId }
+    }
+
     return updatePayload
-  }, [])
+  }, [provider])
 
   return (
     <BaseMatchView

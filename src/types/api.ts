@@ -277,6 +277,8 @@ export interface Author {
   description?: string
   imagePath?: string
   asin?: string
+  /** Linked AudiobookDB person ID (present when matched against AudiobookDB) */
+  audiobookDBPersonId?: string
   libraryId?: string
   addedAt?: number
   updatedAt?: number
@@ -328,6 +330,9 @@ export interface AuthorQuickMatchPayload {
   asin?: string
   q?: string
   region: AudibleRegion
+  provider?: 'audnexus' | 'audiobookdb'
+  /** AudiobookDB person ID, used instead of `q` when matching against AudiobookDB */
+  personId?: string
 }
 
 export interface AuthorImagePayload {
@@ -1431,6 +1436,7 @@ export interface BookSearchResult {
   abridged?: boolean
   isbn?: string
   asin?: string
+  releaseId?: string
   duration?: number
   matchConfidence?: number
 }
@@ -1487,6 +1493,7 @@ export interface UpdateLibraryItemMediaPayload {
     [key: string]: unknown
   }
   tags?: string[]
+  providerIdentity?: { provider: string; externalId: string }
   url?: string
   autoDownloadEpisodes?: boolean
   autoDownloadSchedule?: string

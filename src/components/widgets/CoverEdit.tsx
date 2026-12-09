@@ -53,11 +53,11 @@ export default function CoverEdit({ libraryItem }: CoverEditProps) {
   }, [ensureProvidersLoaded])
 
   // Cover search via WebSocket
-  const handleSearchError = () => {
-    showToast(t('MessageCoverSearchFailed'), { type: 'error' })
+  const handleSearchError = (message: string) => {
+    showToast(message || t('MessageCoverSearchFailed'), { type: 'error' })
   }
 
-  const { coversFound, searchInProgress, hasSearched, searchCovers, cancelSearch, resetSearch } = useCoverSearch(handleSearchError)
+  const { coversFound, searchInProgress, hasSearched, searchError, searchCovers, cancelSearch, resetSearch } = useCoverSearch(handleSearchError)
 
   // State
   const [searchTitle, setSearchTitle] = useState('')
@@ -323,6 +323,23 @@ export default function CoverEdit({ libraryItem }: CoverEditProps) {
         </div>
       </div>
 
+      {searchError && (
+        <p role="alert" className="text-error">
+          {searchError}
+        </p>
+      )}
+      {!isPodcast && (provider === 'audiobookdb' || provider === 'all') && (
+        <p className="text-sm">
+          {t('MessageAudiobookDBCredit')}{' '}
+          <a className="underline" href="https://audiobookdb.org" target="_blank" rel="noreferrer">
+            {t('LabelAudiobookDB')}
+          </a>
+          .{' '}
+          <a className="underline" href="https://audiobookdb.org/docs" target="_blank" rel="noreferrer">
+            {t('MessageAudiobookDBHelp')}
+          </a>
+        </p>
+      )}
       <form onSubmit={submitSearchForm}>
         <div
           className={mergeClasses(
@@ -377,7 +394,7 @@ export default function CoverEdit({ libraryItem }: CoverEditProps) {
         <div className="flex max-w-full flex-wrap justify-center gap-1 md:max-h-80 md:overflow-y-auto">
           {searchInProgress && !coversFound.length ? (
             <p className="text-foreground-muted py-4">{t('MessageLoading')}</p>
-          ) : !searchInProgress && !coversFound.length ? (
+          ) : !searchInProgress && !coversFound.length && !searchError ? (
             <p className="text-foreground-muted py-4">{t('MessageNoCoversFound')}</p>
           ) : (
             coversFound.map((cover) => (

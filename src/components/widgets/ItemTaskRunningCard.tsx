@@ -4,6 +4,7 @@ import Btn from '@/components/ui/Btn'
 import { useSocketEmit } from '@/contexts/SocketContext'
 import { useUser } from '@/contexts/UserContext'
 import { useTypeSafeTranslations } from '@/hooks/useTypeSafeTranslations'
+import { cancelAudiobookDBMatchAction } from '@/app/actions/matchActions'
 import { formatDuration } from '@/lib/formatDuration'
 import { Task } from '@/types/api'
 import { TranslationKey } from '@/types/translations'
@@ -19,10 +20,16 @@ interface TaskScanResults {
   updated?: number
   missing?: number
   elapsed?: number
+  unmatched?: number
+  skipped?: number
 }
 
 interface TaskDataWithScanResults {
   scanResults?: TaskScanResults
+  audiobookdbMatchJob?: boolean
+  pausedUntil?: number | null
+  processed?: number
+  total?: number
 }
 
 function mapSubsToValues(subs: string[] | null | undefined): Record<string, string> | undefined {
@@ -60,6 +67,7 @@ export default function ItemTaskRunningCard({ task }: ItemTaskRunningCardProps) 
   const { emit } = useSocketEmit()
   const { userIsAdminOrUp } = useUser()
   const [cancelingScan, setCancelingScan] = useState(false)
+  const [cancelingMatchJob, setCancelingMatchJob] = useState(false)
 
   const isFinished = !!task.isFinished
   const isFailed = !!task.isFailed
@@ -82,6 +90,8 @@ export default function ItemTaskRunningCard({ task }: ItemTaskRunningCardProps) 
   const isLibraryScan = useMemo(() => {
     return action === 'library-scan' || action === 'library-match-all'
   }, [action])
+
+  const isAudiobookDBMatch = action === 'audiobookdb-match'
 
   const actionIcon = useMemo(() => {
     if (isFailed) {
@@ -151,6 +161,21 @@ export default function ItemTaskRunningCard({ task }: ItemTaskRunningCardProps) 
     [emit, task]
   )
 
+  const cancelAudiobookDBMatch = useCallback(
+    async (event: React.MouseEvent<HTMLButtonElement | HTMLAnchorElement>) => {
+      event.preventDefault()
+      event.stopPropagation()
+
+      setCancelingMatchJob(true)
+      const canceled = await cancelAudiobookDBMatchAction(task.id)
+      if (!canceled) {
+        console.error('Failed to cancel AudiobookDB match job', task.id)
+        setCancelingMatchJob(false)
+      }
+    },
+    [task.id]
+  )
+
   return (
     <div className="flex items-center gap-2 px-2 py-1">
       <div className="flex h-5 w-5 shrink-0 items-center justify-center pt-0.5">
@@ -166,6 +191,12 @@ export default function ItemTaskRunningCard({ task }: ItemTaskRunningCardProps) 
 
       {userIsAdminOrUp && !isFinished && isLibraryScan && !cancelingScan && (
         <Btn size="small" color="bg-primary" className="my-0.5 shrink-0 px-2 text-xs" onClick={cancelScan}>
+          {t('ButtonCancel')}
+        </Btn>
+      )}
+
+      {userIsAdminOrUp && !isFinished && isAudiobookDBMatch && !cancelingMatchJob && (
+        <Btn size="small" color="bg-primary" className="my-0.5 shrink-0 px-2 text-xs" onClick={cancelAudiobookDBMatch}>
           {t('ButtonCancel')}
         </Btn>
       )}

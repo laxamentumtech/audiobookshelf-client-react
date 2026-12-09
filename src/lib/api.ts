@@ -102,7 +102,7 @@ import {
   UserYearStats
 } from '../types/api'
 
-import { ApiError, NetworkError, UnauthorizedError } from './apiErrors'
+import { ApiError, getApiErrorMessage, NetworkError, UnauthorizedError } from './apiErrors'
 import { getBasePath, getSafeRedirectPath, withBasePath } from './basePath'
 import { isNextRedirectError } from './nextErrors'
 import { getUserDefaultUrlPath } from './userPermissions'
@@ -398,7 +398,8 @@ export async function apiRequest<T = unknown>(endpoint: string, options: ApiRequ
         throw new UnauthorizedError('Unauthorized')
       }
 
-      const errorMessage = await response.text()
+      const errorBody = await response.text()
+      const errorMessage = getApiErrorMessage(errorBody)
       throw new ApiError(errorMessage || `HTTP ${response.status}: ${response.statusText}`, response.status, response.statusText)
     }
 
@@ -901,7 +902,7 @@ export const getLoggerData = cache(async (): Promise<GetLoggerDataResponse> => {
  * @param libraryItemId - Optional library item ID for context
  * Returns: Array of book match results
  */
-export async function searchBooks(provider: string, title: string, author?: string, libraryItemId?: string): Promise<BookSearchResult[]> {
+export async function searchBooks(provider: string, title: string, author?: string, libraryItemId?: string, asin?: string): Promise<BookSearchResult[]> {
   const params = new URLSearchParams({
     provider,
     fallbackTitleOnly: '1',
@@ -915,6 +916,8 @@ export async function searchBooks(provider: string, title: string, author?: stri
   if (libraryItemId) {
     params.set('id', libraryItemId)
   }
+
+  if (provider === 'audiobookdb' && asin?.trim()) params.set('asin', asin.trim().toUpperCase())
 
   return apiRequest<BookSearchResult[]>(`/api/search/books?${params.toString()}`)
 }
@@ -1722,4 +1725,15 @@ export async function removeAuthorImage(authorId: string): Promise<AuthorRespons
  */
 export async function getLibraryStats(libraryId: string): Promise<LibraryStatsResponse> {
   return apiRequest<LibraryStatsResponse>(`/api/libraries/${libraryId}/stats`)
+}
+
+export async function quickMatchBook(libraryItemId: string, provider: string): Promise<{ updated?: boolean; warning?: string }> {
+  return apiRequest(`/api/items/${libraryItemId}/match`, { method: 'POST', body: JSON.stringify({ provider }) })
+}
+
+/**
+ * Cancel a durable AudiobookDB match job.
+ */
+export async function cancelAudiobookDBMatch(taskId: string): Promise<void> {
+  await apiRequest(`/api/tasks/audiobookdb-match/${taskId}`, { method: 'DELETE' })
 }

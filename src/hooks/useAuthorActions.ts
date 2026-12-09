@@ -12,13 +12,26 @@ import { getProviderRegion } from '@/lib/providerUtils'
 import { Author, AuthorQuickMatchPayload, Library } from '@/types/api'
 import { useCallback } from 'react'
 
+export type AuthorQuickMatchOptions = Pick<AuthorQuickMatchPayload, 'provider' | 'personId'>
+
 export function buildAuthorQuickMatchPayload(
   author: Pick<Author, 'name' | 'asin'>,
   libraryProvider: Library['provider'],
-  overrides?: Partial<Pick<Author, 'name' | 'asin'>>
+  overrides?: Partial<Pick<Author, 'name' | 'asin'>>,
+  matchOptions?: AuthorQuickMatchOptions
 ): AuthorQuickMatchPayload {
   const payload: AuthorQuickMatchPayload = {
     region: getProviderRegion(libraryProvider || 'audible')
+  }
+
+  if (matchOptions?.provider === 'audiobookdb') {
+    payload.provider = 'audiobookdb'
+    if (matchOptions.personId) {
+      payload.personId = matchOptions.personId
+    } else {
+      payload.q = overrides?.name || author.name
+    }
+    return payload
   }
 
   if (overrides?.asin) {
@@ -41,12 +54,12 @@ export function useAuthorActions() {
 
   // Quick match author
   const handleQuickMatch = useCallback(
-    async (author: Author, editedAuthor?: Partial<Author>): Promise<Author | null> => {
+    async (author: Author, editedAuthor?: Partial<Author>, matchOptions?: AuthorQuickMatchOptions): Promise<Author | null> => {
       if (isMatchingAllAuthors) return null
 
       setAuthorQuickMatching(author.id, true)
       try {
-        const payload = buildAuthorQuickMatchPayload(author, library.provider, editedAuthor)
+        const payload = buildAuthorQuickMatchPayload(author, library.provider, editedAuthor, matchOptions)
 
         const resp = await quickMatchAuthorAction(author.id, payload)
         if (resp) {

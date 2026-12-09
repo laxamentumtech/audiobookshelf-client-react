@@ -40,6 +40,7 @@ interface UseCoverSearchReturn {
   coversFound: string[]
   searchInProgress: boolean
   hasSearched: boolean
+  searchError: string
   searchCovers: (params: SearchCoversParams) => void
   cancelSearch: () => void
   resetSearch: () => void
@@ -54,6 +55,7 @@ export function useCoverSearch(onError: (message: string) => void): UseCoverSear
   const [coversFound, setCoversFound] = useState<string[]>([])
   const [searchInProgress, setSearchInProgress] = useState(false)
   const [hasSearched, setHasSearched] = useState(false)
+  const [searchError, setSearchError] = useState('')
   const currentSearchRequestIdRef = useRef<string | null>(null)
   const onErrorRef = useRef(onError)
   onErrorRef.current = onError
@@ -92,7 +94,9 @@ export function useCoverSearch(onError: (message: string) => void): UseCoverSear
       if (data.requestId !== currentSearchRequestIdRef.current) return
 
       console.error('[Cover Search] Search error:', data.error)
-      onErrorRef.current('Cover search failed')
+      const message = typeof data.error === 'string' ? data.error : 'Cover search failed'
+      setSearchError(message)
+      onErrorRef.current(message)
       clearActiveSearch()
     },
     [clearActiveSearch]
@@ -102,6 +106,11 @@ export function useCoverSearch(onError: (message: string) => void): UseCoverSear
     if (data.requestId !== currentSearchRequestIdRef.current) return
 
     console.warn(`[Cover Search] Provider ${data.provider} failed:`, data.error)
+    if (data.provider === 'audiobookdb') {
+      const message = typeof data.error === 'string' ? data.error : 'AudiobookDB cover search failed'
+      setSearchError(message)
+      onErrorRef.current(message)
+    }
   }, [])
 
   const handleSearchCancelled = useCallback(
@@ -151,6 +160,7 @@ export function useCoverSearch(onError: (message: string) => void): UseCoverSear
         emit<string>('cancel_cover_search', previousRequestId)
       }
 
+      setSearchError('')
       setCoversFound([])
       setHasSearched(true)
       setSearchInProgress(true)
@@ -171,6 +181,7 @@ export function useCoverSearch(onError: (message: string) => void): UseCoverSear
 
   // Reset search state
   const resetSearch = useCallback(() => {
+    setSearchError('')
     setCoversFound([])
     setHasSearched(false)
     currentSearchRequestIdRef.current = null
@@ -181,6 +192,7 @@ export function useCoverSearch(onError: (message: string) => void): UseCoverSear
     coversFound,
     searchInProgress,
     hasSearched,
+    searchError,
     searchCovers,
     cancelSearch,
     resetSearch

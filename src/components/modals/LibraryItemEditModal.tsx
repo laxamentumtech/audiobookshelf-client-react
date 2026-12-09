@@ -1,5 +1,7 @@
 'use client'
 
+import { quickMatchBookAction } from '@/app/actions/matchActions'
+import Btn from '@/components/ui/Btn'
 import { updateLibraryItemMediaAction } from '@/app/actions/mediaActions'
 import LibraryItemModal, { useLibraryItemModal, type LibraryItemModalItemSource, type UnsavedChangesLeaveHandle } from '@/components/modals/LibraryItemModal'
 import ModalFooter from '@/components/modals/ModalFooter'
@@ -111,6 +113,8 @@ export function LibraryItemEditModalContent({
   const t = useTypeSafeTranslations()
   const { showToast } = useGlobalToast()
   const { filterData, library } = useLibrary()
+  const [quickMatching, startQuickMatch] = useTransition()
+  const [quickMatchError, setQuickMatchError] = useState('')
   const [hasChanges, setHasChanges] = useState(false)
   const saveAndCloseRef = useRef(false)
   const [showCloseConfirm, setShowCloseConfirm] = useState(false)
@@ -268,7 +272,7 @@ export function LibraryItemEditModalContent({
   useImperativeHandle(closeRequestRef, () => ({ requestLeave }), [requestLeave])
 
   const isPodcast = resolvedItem?.mediaType === 'podcast'
-  const saveDisabled = !hasChanges || isSavePending || !resolvedItem || fetchPending
+  const saveDisabled = !hasChanges || isSavePending || quickMatching || !resolvedItem || fetchPending
 
   const libraryId = library.id
   const showPlaceholderShell = fetchPending && !resolvedItem && pendingEntityId !== null
@@ -346,6 +350,49 @@ export function LibraryItemEditModalContent({
       </div>
     ) : null
 
+  const quickMatchControl =
+    resolvedItem?.mediaType === 'book' ? (
+      <div className="px-4 py-2">
+        <Btn
+          size="small"
+          disabled={hasChanges || isSavePending || quickMatching}
+          loading={quickMatching}
+          onClick={() =>
+            startQuickMatch(async () => {
+              setQuickMatchError('')
+              try {
+                const result = await quickMatchBookAction(resolvedItem.id, library.provider || 'google')
+                if ('error' in result) setQuickMatchError(result.error)
+                else if (result.warning) setQuickMatchError(result.warning)
+                else showToast(t(result.updated ? 'MessageQuickMatchUpdated' : 'MessageQuickMatchUnchanged'), { type: 'info' })
+              } catch (error) {
+                setQuickMatchError(error instanceof Error ? error.message : t('ToastFailedToUpdate'))
+              }
+            })
+          }
+        >
+          {t('ButtonQuickMatch')}
+        </Btn>
+        {quickMatchError && (
+          <p role="alert" className="text-error">
+            {quickMatchError}
+          </p>
+        )}
+        {library.provider === 'audiobookdb' && (
+          <p className="py-2 text-sm">
+            {t('MessageAudiobookDBCredit')}{' '}
+            <a href="https://audiobookdb.org" className="underline" target="_blank" rel="noreferrer">
+              {t('LabelAudiobookDB')}
+            </a>
+            .{' '}
+            <a href="https://audiobookdb.org/docs" className="underline" target="_blank" rel="noreferrer">
+              {t('MessageAudiobookDBHelp')}
+            </a>
+          </p>
+        )}
+      </div>
+    ) : null
+
   return (
     <div
       className={
@@ -358,7 +405,11 @@ export function LibraryItemEditModalContent({
       }
     >
       <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
-        {formInner}
+        {quickMatchControl}
+        <div className="relative">
+          <div inert={quickMatching}>{formInner}</div>
+          {quickMatching && fetchLoadingOverlay}
+        </div>
       </div>
 
       <ModalFooter

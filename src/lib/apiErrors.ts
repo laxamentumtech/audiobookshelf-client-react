@@ -20,6 +20,17 @@ export class ApiError extends Error {
   }
 }
 
+/** HTTP failures may be plain text or a structured provider error. */
+export function getApiErrorMessage(body: string): string {
+  try {
+    const data = JSON.parse(body)
+    if (typeof data?.error === 'string') return data.error
+  } catch {
+    // Preserve non-JSON upstream responses.
+  }
+  return body
+}
+
 export class NetworkError extends Error {
   constructor(
     message = 'Network error',
