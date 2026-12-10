@@ -12,13 +12,22 @@ export async function generateMetadata({ params }: { params: Promise<{ item: str
   return namedPageMetadata(libraryItem.media.metadata.title)
 }
 
-export default async function ItemPage({ params }: { params: Promise<{ item: string; library: string }> }) {
-  const { item: itemId } = await params
+export default async function ItemPage({
+  params,
+  searchParams
+}: {
+  params: Promise<{ item: string; library: string }>
+  searchParams: Promise<{ refreshReview?: string }>
+}) {
+  const [{ item: itemId }, query] = await Promise.all([params, searchParams])
   const [libraryItem] = await getData(getLibraryItemOrNotFound(itemId, true, 'downloads,rssfeed,share'))
 
   return (
     <div className="w-full">
-      <LibraryItemClient libraryItem={libraryItem as BookLibraryItem | PodcastLibraryItem} />
+      <LibraryItemClient
+        libraryItem={libraryItem as BookLibraryItem | PodcastLibraryItem}
+        openChaptersEditorOnLoad={query.refreshReview === 'chapters'}
+      />
     </div>
   )
 }

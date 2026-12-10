@@ -5,6 +5,7 @@ import ContextMenuDropdown, { ContextMenuDropdownItem } from '@/components/ui/Co
 import LibraryIcon from '@/components/ui/LibraryIcon'
 import LoadingSpinner from '@/components/widgets/LoadingSpinner'
 import type { SortableListDragHandleProps } from '@/components/widgets/SortableList'
+import { useAudiobookDBRefresh } from '@/contexts/AudiobookDBRefreshContext'
 import { useTasks } from '@/contexts/TasksContext'
 import { useTypeSafeTranslations } from '@/hooks/useTypeSafeTranslations'
 import { DRAG_HANDLE_COARSE_POINTER_MIN_TOUCH, DRAG_HANDLE_GRAB_CURSOR } from '@/lib/dragHandleClasses'
@@ -23,6 +24,7 @@ interface LibrariesListRowProps {
 
 export default function LibrariesListRow({ item, handleDeleteLibrary, handleEditLibrary, sortableDragHandleProps }: LibrariesListRowProps) {
   const t = useTypeSafeTranslations()
+  const { isAvailable: canCheckAudiobookDBUpdates, requestCheck } = useAudiobookDBRefresh()
   const { getTasksByLibraryId } = useTasks()
 
   const libraryTasks = useMemo(() => getTasksByLibraryId(item.id), [getTasksByLibraryId, item.id])
@@ -39,6 +41,9 @@ export default function LibrariesListRow({ item, handleDeleteLibrary, handleEdit
 
   if (item.mediaType === 'book') {
     contextMenuItems.splice(2, 0, { text: t('ButtonMatchBooks'), action: 'matchBooks' })
+    if (canCheckAudiobookDBUpdates) {
+      contextMenuItems.splice(3, 0, { text: t('ButtonCheckAudiobookDBUpdates'), action: 'audiobookdb-refresh' })
+    }
   }
 
   const handleScanLibrary = useCallback(() => {
@@ -72,9 +77,12 @@ export default function LibrariesListRow({ item, handleDeleteLibrary, handleEdit
         case 'matchBooks':
           handleMatchBooks()
           break
+        case 'audiobookdb-refresh':
+          requestCheck({ kind: 'library', libraryId: item.id }, item.id)
+          break
       }
     },
-    [handleDeleteLibrary, handleEditLibrary, handleMatchBooks, handleScanLibrary, item]
+    [handleDeleteLibrary, handleEditLibrary, handleMatchBooks, handleScanLibrary, item, requestCheck]
   )
 
   return (

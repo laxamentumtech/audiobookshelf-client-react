@@ -3,6 +3,7 @@
 import { useGlobalToast } from '@/contexts/ToastContext'
 import { useTypeSafeTranslations } from '@/hooks/useTypeSafeTranslations'
 import { getTasksAction } from '@/app/actions/toolsActions'
+import { isAudiobookDBRefreshTaskAction } from '@/lib/audiobookdbRefresh'
 import { MetadataEmbedQueueUpdate, Task, TaskProgressPayload, TrackFinishedPayload, TrackProgressPayload, TrackStartedPayload } from '@/types/api'
 import { ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useSocketEvent } from './SocketContext'
@@ -58,7 +59,7 @@ export function TasksProvider({ children }: TasksProviderProps) {
           return
         }
 
-        setTasks(payload.tasks || [])
+        setTasks((payload.tasks || []).filter((task) => !isAudiobookDBRefreshTaskAction(task.action)))
 
         if (payload.queuedTaskData?.embedMetadata?.length) {
           setQueuedEmbedLIds(payload.queuedTaskData.embedMetadata.map((taskData) => taskData.libraryItemId))
@@ -77,6 +78,7 @@ export function TasksProvider({ children }: TasksProviderProps) {
 
   // Actions
   const addUpdateTask = useCallback((task: Task) => {
+    if (isAudiobookDBRefreshTaskAction(task.action)) return
     setTasks((prevTasks) => {
       const index = prevTasks.findIndex((t) => t.id === task.id)
       if (index >= 0) {

@@ -2010,3 +2010,312 @@ export interface LibraryStatsResponse {
   totalDuration: number
   numAudioTracks: number
 }
+
+// ============================================================================
+// AUDIOBOOKDB REFRESH
+// ============================================================================
+
+/** A refresh target. Exactly one of itemId / libraryId / itemIds is set. */
+export type RefreshScope = { kind: 'item'; itemId: string } | { kind: 'library'; libraryId: string } | { kind: 'selection'; itemIds: string[] }
+
+/** Requested parts. Bulk apply excludes cover and chapters; they are reviewed individually. */
+export type RefreshPart = 'metadata' | 'cover' | 'chapters'
+
+/** Server-provided binding provenance: provider change vs first comparison vs local edit. */
+export type RefreshProvenance = 'provider_change' | 'first_comparison' | 'local_edit'
+
+/**
+ * Comparison status and availability are separate. `empty` alone is not proof of removal;
+ * a removal requires an explicit `null` (cover) or `[]` (chapters) payload plus a separate confirmation.
+ * `merged`, `deleted` and `missing` are distinct result states, not deletions by omission.
+ */
+export type RefreshComparisonStatus =
+  | 'unchanged'
+  | 'changed'
+  | 'unbaselined'
+  | 'unknown'
+  | 'not_visible'
+  | 'unsupported'
+  | 'merged'
+  | 'deleted'
+  | 'missing'
+
+/**
+ * Availability of a part. `empty` is authoritative only with an explicit payload.
+ * `unrequested`, `unknown`, `not_visible` and `unsupported` never establish a baseline.
+ */
+export type RefreshAvailability = 'present' | 'empty' | 'unrequested' | 'unknown' | 'not_visible' | 'unsupported'
+
+export type RefreshJobOperation = 'check' | 'apply'
+export type RefreshJobStatus = 'queued' | 'running' | 'paused' | 'partial' | 'completed' | 'failed' | 'cancelled'
+
+/** Feature availability and mode. Drives entry-point visibility and defaults. */
+export type RefreshCapabilities = {
+  /** False when this server predates the feature (routes return 404). */
+  enabled: boolean
+  /** `disabled`, permitted `preview`, or approved `durable`. */
+  mode: 'disabled' | 'preview' | 'durable'
+  /** Parts the server can compare. */
+  parts: RefreshPart[]
+  /** Whether linked author/series profiles can be included. */
+  supportsLinkedProfiles?: boolean
+  /** Present when the feature is unavailable or blocked; shown to the user. */
+  blockingReason?: string
+}
+
+/** Request body for POST /jobs. */
+export type RefreshJobCreateRequest = {
+  scope: RefreshScope
+  parts: RefreshPart[]
+  includeLinkedProfiles: boolean
+}
+
+/** Response for POST /jobs. */
+export type RefreshJobCreateResponse = {
+  jobId: string
+  status: string
+}
+
+/** Scoped job coverage counts. Only fields the caller is authorized to see are present. */
+export type RefreshJobCounts = {
+  matched?: number
+  unchanged?: number
+  proposed?: number
+  skipped?: number
+  failed?: number
+  total?: number
+}
+
+export type RefreshJob = {
+  id: string
+  operation: RefreshJobOperation
+  status: RefreshJobStatus
+  scope: RefreshScope
+  parts: RefreshPart[]
+  includeLinkedProfiles: boolean
+  phase?: string
+  /** Counts the caller is authorized to see. Absent when scoped out. */
+  counts?: RefreshJobCounts
+  /** Scoped coverage summary: no-changes, partial, paused, failed vs completed. */
+  coverage?: {
+    /** Items with no changes. */
+    noChanges?: number
+    /** Items with partial coverage. */
+    partial?: number
+    /** Items paused (quota/backoff). */
+    paused?: number
+    /** Items failed. */
+    failed?: number
+    /** Items completed with proposals. */
+    proposed?: number
+  }
+  /** ISO timestamp when a paused job is expected to resume. */
+  resumeAt?: string
+  /** ISO timestamp the job was created. */
+  createdAt?: string
+  /** ISO timestamp when the job was cancelled. */
+  cancelledAt?: string
+}
+
+/** A paginated page of refresh jobs. */
+export type RefreshJobPage = {
+  jobs: RefreshJob[]
+  total?: number
+  limit?: number
+  page?: number
+}
+
+/** One result row within a job. */
+export type RefreshJobResult = {
+  itemId?: string
+  libraryItemId?: string
+  status: 'unchanged' | 'changed' | 'no_changes' | 'proposed' | 'skipped' | 'partial' | 'paused' | 'failed' | 'error' | 'stale' | 'conflict' | 'permission' | 'relinked' | 'manual_editor' | 'manual-editor'
+  /** Error message when status is 'failed' or 'error'. */
+  error?: string
+  proposalId?: string
+}
+
+/** A paginated page of job results. */
+export type RefreshJobResultsPage = {
+  results: RefreshJobResult[]
+  total?: number
+  limit?: number
+  page?: number
+}
+
+/** A single field within a proposal. Values are server-owned. */
+export type RefreshProposalField = {
+  /** Dot-notation field path, e.g. 'title', 'publisher', 'narrators'. */
+  field: string
+  /** Field group for grouping in the UI. */
+  group: 'metadata' | 'cover' | 'chapters' | 'credits' | 'series'
+  /** Explicit optional values; `false` is a value, not empty. Server-owned. */
+  currentValue?: unknown
+  proposedValue?: unknown
+  /** Comparison status and availability are separate; `empty` alone is not a removal. */
+  status?: RefreshComparisonStatus
+  availability?: RefreshAvailability
+  /** Server-provided binding provenance for this field. */
+  provenance?: RefreshProvenance
+  /** True when the field is protected (manually edited, unowned, or stale). */
+  protected?: boolean
+  /** Reason the field is protected. */
+  protectedReason?: string
+  /** True when this field's binding is stale. */
+  stale?: boolean
+  /** True when this field conflicts with a concurrent change. */
+  conflict?: boolean
+}
+
+/** An eligible current library candidate for identity resolution. */
+export type RefreshIdentityCandidate = {
+  id: string
+  name: string
+  /** Server-provided key associating this candidate with the affected proposal identity. */
+  creditId?: string
+  seriesId?: string
+  /** Generic identity key when neither credit nor series applies. */
+  identityId?: string
+  /** Identity kind when the generic key is used. */
+  kind?: 'credit' | 'series' | 'identity'
+  /** True when the candidate is already linked to the upstream identity. */
+  linked: boolean
+  /** True when the candidate is eligible for attachment (server-validated). */
+  eligible?: boolean
+  /** Local row type: 'author', 'series', or 'credit'. */
+  rowType?: 'author' | 'series' | 'credit'
+  /** Upstream identity ID when the candidate carries one. */
+  upstreamId?: string
+  /** True when multiple local rows share this upstream ID (duplicate). */
+  isDuplicate?: boolean
+  /** True when this is the unique unlinked candidate for confirmation. */
+  isUniqueUnlinked?: boolean
+  /** Number of books affected when this is an author or series profile. */
+  affectedBookCount?: number
+}
+
+/** Identity resolution choices for an affected credit or series. Never carries client-supplied metadata values. */
+export type RefreshIdentityChoice = {
+  /** The affected credit or series. */
+  creditId?: string
+  seriesId?: string
+  /** The chosen action. Wire tokens are assumptions; server spec does not pin casing. */
+  action: 'confirm_unique' | 'select_duplicate' | 'create_distinct' | 'attach_existing' | 'keep_local'
+  /** The selected duplicate row ID when action is 'select_duplicate'. */
+  selectedRowId?: string
+  /** A disambiguated name when action is 'create_distinct'. */
+  disambiguatedName?: string
+}
+
+/**
+ * The local target a proposal applies to. Proposals may target item, author, or series
+ * profiles, so this is distinct from `RefreshScope` (which is job-creation only).
+ */
+export type RefreshProposalTarget =
+  | { kind: 'item'; itemId: string }
+  | { kind: 'author'; authorId: string }
+  | { kind: 'series'; seriesId: string }
+
+/** A proposal from the server. Values are server-owned; the client never supplies them. */
+export type RefreshProposal = {
+  id: string
+  version: number
+  /** The local target this proposal applies to. */
+  target: RefreshProposalTarget
+  /** The library this proposal belongs to, for scope-safe filtering. */
+  libraryId?: string
+  /** The target kind, mirrored from `target.kind` for convenience. */
+  kind?: 'item' | 'author' | 'series'
+  /** The provider release this proposal is based on. */
+  releaseId?: string
+  /** Fields with current and proposed values. */
+  fields: RefreshProposalField[]
+  /** Binding provenance for the whole proposal. */
+  provenance?: RefreshProvenance
+  /** Eligible current library candidates for identity resolution. */
+  identityCandidates?: {
+    creditId?: string
+    seriesId?: string
+    candidates: RefreshIdentityCandidate[]
+  }[]
+  /** True when the proposal is stale (binding has changed). */
+  stale?: boolean
+  /** True when the proposal conflicts with a concurrent change. */
+  conflict?: boolean
+  /** Source of the proposal (provider name). */
+  source?: string
+  /** ISO timestamp when the check ran. */
+  checkedAt?: string
+  /** The linked local release identity (e.g. audiobookdbReleaseId). */
+  linkedReleaseId?: string
+  /** The affected local item/author/series ID for the target. */
+  targetId?: string
+  /** Number of affected books when this is an author or series profile proposal. */
+  affectedBookCount?: number
+}
+
+/** A paginated page of refresh proposals. */
+export type RefreshProposalPage = {
+  proposals: RefreshProposal[]
+  total?: number
+  limit?: number
+  page?: number
+}
+
+/** A decision to apply. Bounded, idempotent, and carries no client-supplied replacement values. */
+export type RefreshDecision = {
+  proposalId: string
+  version: number
+  /** Action to apply. */
+  action: 'fill_empty' | 'replace_selected' | 'keep_local'
+  /** Fields to apply. Must be a bounded list. */
+  fields: string[]
+  /** Policy for the decision. */
+  policy?: 'fill_empty' | 'replace_selected' | 'keep_local'
+  /** Identity resolution choices. Never carries client-supplied metadata values. */
+  /** One choice for each affected credit or series. */
+  identityChoice?: RefreshIdentityChoice[]
+  /** Confirmations required for edited or unowned values. */
+  confirmations?: Record<string, boolean>
+}
+
+/** A bounded, idempotent list of decisions submitted to POST /decisions. */
+export type RefreshDecisionSubmission = {
+  decisions: RefreshDecision[]
+}
+
+/** Response for POST /decisions. */
+export type RefreshDecisionResponse = {
+  jobId: string
+  status: string
+}
+
+/** A schedule for a library. */
+export type RefreshSchedule = {
+  libraryId: string
+  enabled: boolean
+  /** UTC cron expression. */
+  cron?: string
+  /** The responsible admin user ID. */
+  ownerId?: string
+  /** Display name of the responsible owner (if server provides it). */
+  ownerName?: string
+  /** Options for the responsible owner (if server provides them). */
+  ownerOptions?: { id: string; name: string }[]
+  /** Parts to check. */
+  parts?: RefreshPart[]
+  /** Whether to include linked profiles. */
+  includeLinkedProfiles?: boolean
+  /** Budget in quota units (if server provides it). */
+  budget?: number
+  /** Report-only acknowledgement (report-only is the default for checks). */
+  reportOnly?: boolean
+  /** ISO timestamp of the next run. */
+  nextRunAt?: string
+  /** ISO timestamp of the last run. */
+  lastRunAt?: string
+  /** Number of missed slots that were coalesced. */
+  missedSlots?: number
+  /** Number of coalesced slots. */
+  coalescedSlots?: number
+}

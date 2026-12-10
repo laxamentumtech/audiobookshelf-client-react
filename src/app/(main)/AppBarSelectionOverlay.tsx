@@ -7,6 +7,7 @@ import ReadIconBtn from '@/components/ui/ReadIconBtn'
 import Tooltip from '@/components/ui/Tooltip'
 import AppBarBatchActionModals from '@/components/widgets/AppBarBatchActionModals'
 import ConfirmDialog from '@/components/widgets/ConfirmDialog'
+import { useAudiobookDBRefresh } from '@/contexts/AudiobookDBRefreshContext'
 import { useBookshelfSelectionOptional } from '@/contexts/BookshelfSelectionContext'
 import { useUser } from '@/contexts/UserContext'
 import { type AppBarBatchActionId, useAppBarBatchActions } from '@/hooks/useAppBarBatchActions'
@@ -44,7 +45,8 @@ function useLibraryItemAdminMenuItems(
   selectedCount: number,
   userIsAdminOrUp: boolean,
   userCanDownload: boolean,
-  allPlayable: boolean
+  allPlayable: boolean,
+  canCheckAudiobookDBUpdates: boolean
 ): ContextMenuDropdownItem[] {
   const t = useTypeSafeTranslations()
 
@@ -52,6 +54,10 @@ function useLibraryItemAdminMenuItems(
     if (!userIsAdminOrUp) return []
 
     const items: ContextMenuDropdownItem[] = [{ text: t('ButtonQuickMatch'), action: 'quick-match' }]
+
+    if (selectionKind === 'book' && canCheckAudiobookDBUpdates) {
+      items.push({ text: t('ButtonCheckAudiobookDBUpdates'), action: 'audiobookdb-refresh' })
+    }
 
     if (selectionKind === 'book' && allPlayable) {
       items.push({ text: t('ButtonQuickEmbedMetadata'), action: 'quick-embed' })
@@ -64,7 +70,7 @@ function useLibraryItemAdminMenuItems(
     }
 
     return items
-  }, [allPlayable, selectionKind, selectedCount, t, userCanDownload, userIsAdminOrUp])
+  }, [allPlayable, canCheckAudiobookDBUpdates, selectionKind, selectedCount, t, userCanDownload, userIsAdminOrUp])
 }
 
 function useEpisodeBatchMenuItems(userCanDownload: boolean): ContextMenuDropdownItem[] {
@@ -81,6 +87,7 @@ export default function AppBarSelectionOverlay({ libraryId }: { libraryId?: stri
   const t = useTypeSafeTranslations()
   const selection = useBookshelfSelectionOptional()
   const { user, userCanUpdate, userCanDelete, userCanDownload, userIsAdminOrUp } = useUser()
+  const { isAvailable: canCheckAudiobookDBUpdates } = useAudiobookDBRefresh()
   const selectedItems = selection?.selectedItems ?? EMPTY_SELECTED_ITEMS
   const selectionKind = selection?.selectionKind ?? null
   const clearSelection = selection?.clearSelection
@@ -100,7 +107,14 @@ export default function AppBarSelectionOverlay({ libraryId }: { libraryId?: stri
     onBatchAction(action)
   }
 
-  const libraryItemAdminMenuItems = useLibraryItemAdminMenuItems(selectionKind ?? 'book', selectedItems.length, userIsAdminOrUp, userCanDownload, allPlayable)
+  const libraryItemAdminMenuItems = useLibraryItemAdminMenuItems(
+    selectionKind ?? 'book',
+    selectedItems.length,
+    userIsAdminOrUp,
+    userCanDownload,
+    allPlayable,
+    canCheckAudiobookDBUpdates
+  )
   const episodeBatchMenuItems = useEpisodeBatchMenuItems(userCanDownload)
 
   const showAddToCollection = selectionKind === 'book' && userCanUpdate

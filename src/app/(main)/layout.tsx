@@ -1,3 +1,4 @@
+import { AudiobookDBRefreshProvider } from '@/contexts/AudiobookDBRefreshContext'
 import { AppNavigationProvider } from '@/contexts/AppNavigationContext'
 import { CardSizeProvider } from '@/contexts/CardSizeContext'
 import { ChromecastProvider } from '@/contexts/ChromecastContext'
@@ -31,21 +32,23 @@ export default async function MainLayout({ children }: { children: React.ReactNo
   return (
     <SocketProvider accessToken={accesstoken}>
       <UserProvider initialUser={currentUser}>
-        <CardSizeProvider initialCoverSize={width} initialIsMobile={initialIsMobile}>
-          <ChromecastProvider>
-            <TasksProvider>
-              <MetadataProvider>
-                <AppNavigationProvider>
-                  <LibrariesProvider initialLibraries={librariesResponse.libraries}>
-                    <MediaProvider>
-                      <EreaderProvider>{children}</EreaderProvider>
-                    </MediaProvider>
-                  </LibrariesProvider>
-                </AppNavigationProvider>
-              </MetadataProvider>
-            </TasksProvider>
-          </ChromecastProvider>
-        </CardSizeProvider>
+        <AudiobookDBRefreshProvider>
+          <CardSizeProvider initialCoverSize={width} initialIsMobile={initialIsMobile}>
+            <ChromecastProvider>
+              <TasksProvider>
+                <MetadataProvider>
+                  <AppNavigationProvider>
+                    <LibrariesProvider initialLibraries={librariesResponse.libraries}>
+                      <MediaProvider>
+                        <EreaderProvider>{children}</EreaderProvider>
+                      </MediaProvider>
+                    </LibrariesProvider>
+                  </AppNavigationProvider>
+                </MetadataProvider>
+              </TasksProvider>
+            </ChromecastProvider>
+          </CardSizeProvider>
+        </AudiobookDBRefreshProvider>
       </UserProvider>
     </SocketProvider>
   )

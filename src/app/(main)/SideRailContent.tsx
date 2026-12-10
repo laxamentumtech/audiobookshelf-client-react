@@ -1,6 +1,7 @@
 'use client'
 
 import VersionFooter from '@/components/app/VersionFooter'
+import { useAudiobookDBRefresh } from '@/contexts/AudiobookDBRefreshContext'
 import { useLibraryOptional } from '@/contexts/LibraryContext'
 import { useUser } from '@/contexts/UserContext'
 import { isLibraryIssuesPage } from '@/hooks/useLibraryRouteGuard'
@@ -32,6 +33,7 @@ export default function SideRailContent({
   const pathname = usePathname()
   const t = useTypeSafeTranslations()
   const { userIsAdminOrUp, userCanUpload } = useUser()
+  const { isDurable } = useAudiobookDBRefresh()
   // Optional: AppBar mounts this drawer on settings/account (no LibraryProvider)
   const { filterData } = useLibraryOptional()
   const numIssues = filterData?.numIssues ?? 0
@@ -198,6 +200,26 @@ export default function SideRailContent({
             </Link>
           )
         })}
+
+        {isDurable && userIsAdminOrUp && (
+          <Link
+            href={'/audiobookdb/refresh?libraryId=' + encodeURIComponent(libraryId)}
+            onClick={onItemClick ?? undefined}
+            aria-current={pathname.startsWith('/audiobookdb/refresh') ? 'page' : undefined}
+            className={mergeClasses(
+              'text-foreground relative w-full cursor-pointer border-b transition-colors',
+              itemLayoutClass,
+              pathname.startsWith('/audiobookdb/refresh') && (isDrawer ? 'bg-nav-item-hover' : 'bg-nav-item-selected')
+            )}
+          >
+            <span className={mergeClasses('shrink-0', isDrawer ? 'me-3 flex items-center [&_.material-symbols]:text-xl' : '')}>
+              <span className="material-symbols text-2xl">fact_check</span>
+            </span>
+            <span className={itemLabelClass} title={t('LabelAudiobookDBRefreshInbox')}>
+              {t('LabelAudiobookDBRefreshInbox')}
+            </span>
+          </Link>
+        )}
 
         {numIssues > 0 && userIsAdminOrUp && (
           <Link

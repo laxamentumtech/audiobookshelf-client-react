@@ -32,9 +32,10 @@ import { useLibraryItemPagePlay } from './useLibraryItemPagePlay'
 
 interface LibraryItemClientProps {
   libraryItem: BookLibraryItem | PodcastLibraryItem
+  openChaptersEditorOnLoad?: boolean
 }
 
-export default function LibraryItemClient({ libraryItem: initialLibraryItem }: LibraryItemClientProps) {
+export default function LibraryItemClient({ libraryItem: initialLibraryItem, openChaptersEditorOnLoad = false }: LibraryItemClientProps) {
   const { library } = useLibrary()
   const { serverSettings, getMediaItemProgress, userCanUpdate, userIsAdminOrUp } = useUser()
   const { showToast } = useGlobalToast()
@@ -65,6 +66,10 @@ export default function LibraryItemClient({ libraryItem: initialLibraryItem }: L
   useEffect(() => {
     setLibraryItem(initialLibraryItem)
   }, [initialLibraryItem])
+
+  useEffect(() => {
+    if (openChaptersEditorOnLoad) setMetadataEditSection('chapters')
+  }, [openChaptersEditorOnLoad])
 
   const isPodcast = libraryItem.mediaType === 'podcast'
   const isBookWithAudio = libraryItem.mediaType === 'book' && ((libraryItem as BookLibraryItem).media.tracks?.length ?? 0) > 0

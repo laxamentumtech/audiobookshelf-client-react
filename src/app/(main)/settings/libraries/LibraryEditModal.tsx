@@ -266,7 +266,12 @@ export default function LibraryEditModal({ isOpen, library, processing = false, 
       {selectedTab === 'settings' && <LibrarySettingsTab settings={formData.settings} mediaType={formData.mediaType} onSettingsChange={handleSettingsChange} />}
       {selectedTab === 'scanner' && <LibraryScannerTab settings={formData.settings} onSettingsChange={handleSettingsChange} />}
       {selectedTab === 'schedule' && (
-        <LibraryScheduleTab settings={formData.settings} onSettingsChange={handleSettingsChange} onScheduleValidityChange={setScheduleValid} />
+        <LibraryScheduleTab
+          libraryId={library?.id ?? null}
+          settings={formData.settings}
+          onSettingsChange={handleSettingsChange}
+          onScheduleValidityChange={setScheduleValid}
+        />
       )}
     </TabbedModal>
   )

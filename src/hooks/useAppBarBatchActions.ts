@@ -2,6 +2,7 @@
 
 import type { AppBarBatchActionModalsProps } from '@/components/widgets/AppBarBatchActionModals'
 import type { ConfirmState } from '@/components/widgets/ConfirmDialog'
+import { useAudiobookDBRefresh } from '@/contexts/AudiobookDBRefreshContext'
 import { useLibraryOptional } from '@/contexts/LibraryContext'
 import { useMediaContext } from '@/contexts/MediaContext'
 import { useGlobalToast } from '@/contexts/ToastContext'
@@ -24,7 +25,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { createElement, useCallback, useEffect, useMemo, useState, useTransition } from 'react'
 
 export type AppBarBatchActionId =
-  'play' | 'toggle-finished' | 'add-to-collection' | 'add-to-playlist' | 'batch-edit' | 'delete' | 'quick-match' | 'quick-embed' | 'rescan' | 'download'
+  'play' | 'toggle-finished' | 'add-to-collection' | 'add-to-playlist' | 'batch-edit' | 'delete' | 'quick-match' | 'quick-embed' | 'rescan' | 'download' | 'audiobookdb-refresh'
 
 interface UseAppBarBatchActionsParams {
   selectedItems: readonly SelectedMediaItem[]
@@ -50,6 +51,7 @@ export function useAppBarBatchActions({
   clearSelection
 }: UseAppBarBatchActionsParams): AppBarBatchActionsResult {
   const t = useTypeSafeTranslations()
+  const { requestCheck } = useAudiobookDBRefresh()
   const router = useRouter()
   const pathname = usePathname()
   const { showToast } = useGlobalToast()
@@ -274,6 +276,10 @@ export function useAppBarBatchActions({
           if (selectionKind === 'episode') handleDeleteEpisodes()
           else handleDeleteLibraryItems()
           break
+        case 'audiobookdb-refresh':
+          if (selectionKind !== 'book' || !libraryId) return
+          requestCheck({ kind: 'selection', itemIds: uniqueLibraryItemIds }, libraryId)
+          break
         case 'quick-match':
           setQuickMatchModalOpen(true)
           break
@@ -299,9 +305,11 @@ export function useAppBarBatchActions({
       isPending,
       libraryId,
       pathname,
+      requestCheck,
       router,
       selectedItems,
-      selectionKind
+      selectionKind,
+      uniqueLibraryItemIds
     ]
   )
 

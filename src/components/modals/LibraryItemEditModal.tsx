@@ -7,6 +7,7 @@ import LibraryItemModal, { useLibraryItemModal, type LibraryItemModalItemSource,
 import ModalFooter from '@/components/modals/ModalFooter'
 import LoadingIndicator from '@/components/ui/LoadingIndicator'
 import AudiobookDBAttribution from '@/components/widgets/AudiobookDBAttribution'
+import AudiobookDBRefreshCheckButton from '@/components/widgets/AudiobookDBRefreshCheckButton'
 import BookDetailsEdit, { BookDetailsEditRef, BookUpdatePayload } from '@/components/widgets/BookDetailsEdit'
 import ConfirmDialog from '@/components/widgets/ConfirmDialog'
 import PodcastDetailsEdit, { PodcastDetailsEditRef, PodcastUpdatePayload } from '@/components/widgets/PodcastDetailsEdit'
@@ -401,8 +402,13 @@ export function LibraryItemEditModalContent({
           </p>
         )}
         {audiobookDBReleaseId && (
-          <div className="pt-2">
+          <div className="flex flex-wrap items-center gap-3 pt-2">
             <AudiobookDBAttribution />
+            <AudiobookDBRefreshCheckButton
+              scope={{ kind: 'item', itemId: resolvedItem.id }}
+              libraryId={library.id}
+              disabled={hasChanges || isSavePending}
+            />
           </div>
         )}
       </div>

@@ -77,6 +77,17 @@ import {
   PodcastEpisode,
   PodcastLibraryItem,
   PodcastSearchResult,
+  RefreshCapabilities,
+  RefreshDecision,
+  RefreshDecisionResponse,
+  RefreshJob,
+  RefreshJobCreateRequest,
+  RefreshJobCreateResponse,
+  RefreshJobPage,
+  RefreshJobResultsPage,
+  RefreshProposal,
+  RefreshProposalPage,
+  RefreshSchedule,
   RssPodcastEpisode,
   SaveLibraryOrderApiResponse,
   SearchLibraryResponse,
@@ -400,7 +411,13 @@ export async function apiRequest<T = unknown>(endpoint: string, options: ApiRequ
 
       const errorBody = await response.text()
       const errorMessage = getApiErrorMessage(errorBody)
-      throw new ApiError(errorMessage || `HTTP ${response.status}: ${response.statusText}`, response.status, response.statusText)
+      let details: unknown
+      try {
+        details = JSON.parse(errorBody)
+      } catch {
+        // Keep the existing plain-text error behavior.
+      }
+      throw new ApiError(errorMessage || `HTTP ${response.status}: ${response.statusText}`, response.status, response.statusText, details)
     }
 
     return parseApiResponseBody<T>(response)
@@ -1737,4 +1754,131 @@ export async function quickMatchBook(libraryItemId: string, provider: string): P
  */
 export async function cancelAudiobookDBMatch(taskId: string): Promise<void> {
   await apiRequest(`/api/tasks/audiobookdb-match/${taskId}`, { method: 'DELETE' })
+}
+
+// ============================================================================
+// AUDIOBOOKDB REFRESH
+// ============================================================================
+
+const REFRESH_BASE = '/api/audiobookdb/refresh'
+
+/** No-store fetch options shared by every refresh request (no caching of provider payloads). */
+const refreshNoStore: RequestInit = { cache: 'no-store', headers: { 'Cache-Control': 'no-store' } }
+
+/**
+ * GET /capabilities — feature availability and mode.
+ * A 404 means the server predates the feature; callers treat that as "unsupported", not an error.
+ */
+export async function getRefreshCapabilities(): Promise<RefreshCapabilities> {
+  return apiRequest<RefreshCapabilities>(`${REFRESH_BASE}/capabilities`, refreshNoStore)
+}
+
+/**
+ * POST /jobs — create a refresh check job. The caller supplies the idempotency key.
+ * The server never receives replacement metadata values.
+ */
+export async function createRefreshJob(request: RefreshJobCreateRequest, idempotencyKey: string): Promise<RefreshJobCreateResponse> {
+  return apiRequest<RefreshJobCreateResponse>(`${REFRESH_BASE}/jobs`, {
+    ...refreshNoStore,
+    method: 'POST',
+    body: JSON.stringify(request),
+    headers: { ...refreshNoStore.headers, 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey }
+  })
+}
+
+/**
+ * GET /jobs — list refresh jobs, paginated.
+ */
+export async function getRefreshJobs(params?: { page?: number; limit?: number }): Promise<RefreshJobPage> {
+  const qs = new URLSearchParams()
+  if (params?.page !== undefined) qs.set('page', String(params.page))
+  if (params?.limit !== undefined) qs.set('limit', String(params.limit))
+  const query = qs.toString()
+  return apiRequest<RefreshJobPage>(`${REFRESH_BASE}/jobs${query ? `?${query}` : ''}`, refreshNoStore)
+}
+
+/**
+ * GET /jobs/:id — get a single refresh job.
+ */
+export async function getRefreshJob(jobId: string): Promise<RefreshJob> {
+  return apiRequest<RefreshJob>(`${REFRESH_BASE}/jobs/${jobId}`, refreshNoStore)
+}
+
+/**
+ * GET /jobs/:id/results — paginated per-target results for a job.
+ */
+export async function getRefreshJobResults(jobId: string, params?: { page?: number; limit?: number }): Promise<RefreshJobResultsPage> {
+  const qs = new URLSearchParams()
+  if (params?.page !== undefined) qs.set('page', String(params.page))
+  if (params?.limit !== undefined) qs.set('limit', String(params.limit))
+  const query = qs.toString()
+  return apiRequest<RefreshJobResultsPage>(`${REFRESH_BASE}/jobs/${jobId}/results${query ? `?${query}` : ''}`, refreshNoStore)
+}
+
+/**
+ * DELETE /jobs/:id — request cancellation of a refresh job.
+ */
+export async function cancelRefreshJob(jobId: string): Promise<void> {
+  await apiRequest<void>(`${REFRESH_BASE}/jobs/${jobId}`, { ...refreshNoStore, method: 'DELETE' })
+}
+
+/**
+ * POST /jobs/:id/retry — retry unresolved work without bypassing cooldown.
+ */
+export async function retryRefreshJob(jobId: string): Promise<void> {
+  await apiRequest<void>(`${REFRESH_BASE}/jobs/${jobId}/retry`, { ...refreshNoStore, method: 'POST' })
+}
+
+/**
+ * GET /proposals — list refresh proposals, filterable and paginated.
+ */
+export async function getRefreshProposals(params?: { libraryId?: string; jobId?: string; itemId?: string; state?: string; page?: number; limit?: number }): Promise<RefreshProposalPage> {
+  const qs = new URLSearchParams()
+  if (params?.libraryId) qs.set('libraryId', params.libraryId)
+  if (params?.jobId) qs.set('jobId', params.jobId)
+  if (params?.itemId) qs.set('itemId', params.itemId)
+  if (params?.state) qs.set('state', params.state)
+  if (params?.page !== undefined) qs.set('page', String(params.page))
+  if (params?.limit !== undefined) qs.set('limit', String(params.limit))
+  const query = qs.toString()
+  return apiRequest<RefreshProposalPage>(`${REFRESH_BASE}/proposals${query ? `?${query}` : ''}`, refreshNoStore)
+}
+
+/**
+ * GET /proposals/:id — get a single proposal.
+ */
+export async function getRefreshProposal(proposalId: string): Promise<RefreshProposal> {
+  return apiRequest<RefreshProposal>(`${REFRESH_BASE}/proposals/${proposalId}`, refreshNoStore)
+}
+
+/**
+ * POST /decisions — submit a bounded, idempotent list of decisions.
+ * The server owns all replacement values; decisions carry no client-supplied metadata values.
+ */
+export async function submitRefreshDecisions(decisions: RefreshDecision[], idempotencyKey: string): Promise<RefreshDecisionResponse> {
+  return apiRequest<RefreshDecisionResponse>(`${REFRESH_BASE}/decisions`, {
+    ...refreshNoStore,
+    method: 'POST',
+    body: JSON.stringify({ decisions }),
+    headers: { ...refreshNoStore.headers, 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey }
+  })
+}
+
+/**
+ * GET /schedules/:libraryId — get the refresh schedule for a library.
+ */
+export async function getRefreshSchedule(libraryId: string): Promise<RefreshSchedule> {
+  return apiRequest<RefreshSchedule>(`${REFRESH_BASE}/schedules/${libraryId}`, refreshNoStore)
+}
+
+/**
+ * PUT /schedules/:libraryId — save the refresh schedule for a library.
+ */
+export async function updateRefreshSchedule(libraryId: string, schedule: Partial<Omit<RefreshSchedule, 'libraryId'>>): Promise<RefreshSchedule> {
+  return apiRequest<RefreshSchedule>(`${REFRESH_BASE}/schedules/${libraryId}`, {
+    ...refreshNoStore,
+    method: 'PUT',
+    body: JSON.stringify(schedule),
+    headers: { ...refreshNoStore.headers, 'Content-Type': 'application/json' }
+  })
 }
