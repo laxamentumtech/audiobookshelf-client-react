@@ -350,7 +350,6 @@ export default function CoverEdit({ libraryItem }: CoverEditProps) {
           {searchError}
         </p>
       )}
-      {!isPodcast && (provider === 'audiobookdb' || provider === 'all') && <AudiobookDBAttribution className="py-2" />}
       <form onSubmit={submitSearchForm}>
         <div
           className={mergeClasses(
@@ -403,6 +402,7 @@ export default function CoverEdit({ libraryItem }: CoverEditProps) {
 
       {hasSearched && (
         <div className="flex max-w-full flex-wrap justify-center gap-1 md:max-h-80 md:overflow-y-auto">
+          {provider === 'audiobookdb' && <AudiobookDBAttribution className="w-full justify-center py-1" />}
           {searchInProgress && !coversFound.length ? (
             <p className="text-foreground-muted py-4">{t('MessageLoading')}</p>
           ) : !searchInProgress && !coversFound.length && !searchError ? (

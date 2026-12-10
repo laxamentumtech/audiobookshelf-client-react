@@ -7,6 +7,7 @@ import HelpTooltipIcon from '@/components/ui/HelpTooltipIcon'
 import LoadingIndicator from '@/components/ui/LoadingIndicator'
 import ConfirmDialog from '@/components/widgets/ConfirmDialog'
 import ChaptersModalTable from '@/components/widgets/chapters-edit/ChaptersModalTable'
+import AudiobookDBAttribution from '@/components/widgets/AudiobookDBAttribution'
 import FindChaptersPanel from '@/components/widgets/chapters-edit/FindChaptersPanel'
 import { ShiftTimesFields } from '@/components/widgets/chapters-edit/ShiftTimesPanel'
 import { useChapterEditor } from '@/hooks/useChapterEditor'
@@ -244,6 +245,7 @@ function ChaptersEditContent({ libraryItem, closeRequestRef, onPendingChange, on
             <div className="flex w-full flex-wrap items-end justify-between gap-x-2 gap-y-3">
               <div className="w-full min-w-0 md:w-auto">
                 <FindChaptersPanel metadata={media.metadata} onResult={handleLookupResult} requestProceed={requestConfirmIfDirty} />
+                {lookupResult?.source === 'audiobookdb' && <AudiobookDBAttribution className="pt-2" />}
               </div>
               <div className="flex w-full shrink-0 items-end justify-between gap-2 md:contents">
                 <ShiftTimesFields

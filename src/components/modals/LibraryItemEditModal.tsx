@@ -2,7 +2,7 @@
 
 import { quickMatchBookAction } from '@/app/actions/matchActions'
 import Btn from '@/components/ui/Btn'
-import { updateLibraryItemMediaAction } from '@/app/actions/mediaActions'
+import { updateLibraryItemMediaAction, getExpandedLibraryItemAction } from '@/app/actions/mediaActions'
 import LibraryItemModal, { useLibraryItemModal, type LibraryItemModalItemSource, type UnsavedChangesLeaveHandle } from '@/components/modals/LibraryItemModal'
 import ModalFooter from '@/components/modals/ModalFooter'
 import LoadingIndicator from '@/components/ui/LoadingIndicator'
@@ -111,6 +111,27 @@ export function LibraryItemEditModalContent({
   closeRequestRef
 }: LibraryItemEditModalContentProps) {
   const { resolvedItem, fetchPending, pendingEntityId } = useLibraryItemModal()
+  const [audiobookDBReleaseId, setAudiobookDBReleaseId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!resolvedItem || resolvedItem.mediaType !== 'book') {
+      setAudiobookDBReleaseId(null)
+      return
+    }
+    let cancelled = false
+    getExpandedLibraryItemAction(resolvedItem.id)
+      .then((item) => {
+        if (cancelled) return
+        const media = item.media
+        setAudiobookDBReleaseId('audiobookdbReleaseId' in media ? media.audiobookdbReleaseId || null : null)
+      })
+      .catch(() => {
+        if (!cancelled) setAudiobookDBReleaseId(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [resolvedItem?.id, resolvedItem?.mediaType, resolvedItem?.updatedAt])
   const t = useTypeSafeTranslations()
   const { showToast } = useGlobalToast()
   const { filterData, library } = useLibrary()
@@ -379,7 +400,11 @@ export function LibraryItemEditModalContent({
             {quickMatchError}
           </p>
         )}
-        {library.provider === 'audiobookdb' && <AudiobookDBAttribution className="py-2" />}
+        {audiobookDBReleaseId && (
+          <div className="pt-2">
+            <AudiobookDBAttribution />
+          </div>
+        )}
       </div>
     ) : null
 

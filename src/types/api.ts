@@ -605,6 +605,7 @@ export interface AudibleSearchChapter {
 export interface AudibleChapterSearchResult {
   runtimeLengthSec: number
   runtimeLengthMs: number
+  source?: 'audiobookdb' | 'audnexus'
   brandIntroDurationMs?: number
   brandOutroDurationMs?: number
   chapters: AudibleSearchChapter[]
@@ -656,6 +657,7 @@ export interface BookMedia {
   numAudioFiles?: number
   numChapters?: number
   ebookFormat?: string
+  audiobookdbReleaseId?: string
 }
 
 export interface PodcastMedia {

@@ -507,7 +507,7 @@ export default function Match({
             </div>
           </form>
 
-          {validProvider === 'audiobookdb' && !isPodcast && <AudiobookDBAttribution className="py-2" />}
+          {validProvider === 'audiobookdb' && !isPodcast && hasSearched && <AudiobookDBAttribution className="py-2" />}
           {!isPendingSearch && searchError && (
             <p role="alert" className="text-error py-4">
               {searchError}
